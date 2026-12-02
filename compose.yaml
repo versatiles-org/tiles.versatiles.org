@@ -132,7 +132,11 @@ networks:
     # over IPv4 (`resolver … ipv6=off` in proxy.conf.template).
     #
     # A change here only takes effect when the network is recreated, which
-    # stops every container on it: run `docker compose up --detach` on the
-    # whole project. `restart.sh --with-nginx` is not enough — compose keeps the
-    # old network and only warns.
+    # stops every container on it: run
+    # `docker compose up --detach --force-recreate` on the whole project, then
+    # ./bin/verify.sh. Without --force-recreate, compose restarts the old
+    # containers on the new network but drops their service names, so nginx
+    # cannot find `versatiles` and every uncached request returns 502 (this
+    # happened on 2026-11-27). `restart.sh --with-nginx` is not enough either —
+    # compose keeps the old network and only warns.
     enable_ipv6: true
