@@ -3,7 +3,8 @@ name: Scan Images
 # -----------------------------------------------------------------------------
 # Weekly vulnerability scan of the images this server runs.
 #
-# The same file is in tiles.versatiles.org and photon-stack. The image list
+# status.versatiles.org and geocode.versatiles.org have a newer variant, which
+# reports to the private dashboard instead of code scanning. The image list
 # comes from the compose file (with template.env), so a version bump there
 # needs no change here. Images the compose file builds itself are built first.
 # versatiles/* images are skipped: versatiles-docker scans them.

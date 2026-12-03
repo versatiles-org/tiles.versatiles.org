@@ -7,7 +7,8 @@ set -euo pipefail
 # can't be read, and the details it adds to a cron job's report.
 #
 # Needs curl. Usage: tests/nginx-version.sh
-# Run by CI (.github/workflows/ci.yml). The same test as in photon-stack.
+# Run by CI (.github/workflows/ci.yml). The same test as in geocode.versatiles.org
+# and status.versatiles.org.
 
 cd "$(dirname "$0")/.."
 
