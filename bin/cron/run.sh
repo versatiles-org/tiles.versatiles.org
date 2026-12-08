@@ -13,7 +13,8 @@ set -uo pipefail
 # job's own. The interval tells the dashboard when the next report is due, so
 # it can show a job that stopped running. A job can add details (such as a
 # version) by appending `key=value` lines to the file named by $REPORT_DETAILS,
-# if that is set.
+# if that is set. The details always say where the report comes from (repo,
+# command, and log or run_url), for the dashboard's links.
 #
 # REPORT_TOKEN in .env is this server's token from status.versatiles.org's
 # .env (REPORT_TOKEN_TILES there). Without it, the job runs as before and
@@ -53,6 +54,29 @@ details=$(mktemp)
 headers=$(mktemp)
 response=$(mktemp)
 trap 'rm -f "$output" "$details" "$headers" "$response"' EXIT
+
+# Where the report comes from, so the dashboard can link to it: the repository
+# (owner/name) and the command; from cron, the log file the cron line appends
+# to (stdout, if that is a file; Linux only); in GitHub Actions, the run.
+# Written before the job runs, so a detail of the same name from the job wins.
+# The command goes to the dashboard as it is, so never pass a secret as an
+# argument (`ps` would show it anyway); line breaks in it become spaces.
+if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+    source_repo=${GITHUB_REPOSITORY:-}
+    source_run="${GITHUB_SERVER_URL:-https://github.com}/$source_repo/actions/runs/${GITHUB_RUN_ID:-}"
+    source_log=""
+else
+    source_repo=$(git remote get-url origin 2>/dev/null | sed -E 's#\.git$##; s#^.*[:/]([^/:]+/[^/:]+)$#\1#')
+    source_run=""
+    source_log=$(readlink "/proc/$$/fd/1" 2>/dev/null || true)
+    [ -f "$source_log" ] || source_log=""
+fi
+{
+    [ -z "$source_repo" ] || echo "repo=$source_repo"
+    printf 'command=%s\n' "$(printf '%s' "${*#./}" | tr '\n\r' '  ')"
+    [ -z "$source_log" ] || echo "log=$source_log"
+    [ -z "$source_run" ] || echo "run_url=$source_run"
+} >"$details"
 
 REPORT_DETAILS=$details "$@" 2>&1 | tee "$output"
 code=${PIPESTATUS[0]}
