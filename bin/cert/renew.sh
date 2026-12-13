@@ -18,6 +18,12 @@ if ! service_is_running nginx; then
     exit 1
 fi
 
+# The patched certbot image is rebuilt whenever Alpine has updates for it
+# (README, "Patched images"), under the same tag, so pull it before each use.
+# Naming the service enables it despite its profile. A failed pull is only a
+# warning: the image already here can still renew.
+docker compose pull --quiet certbot || echo "Warning: could not pull the certbot image; using the one already here." >&2
+
 # Run certbot's 'renew' in a one-off container.
 # --no-deps: do not let compose touch nginx or the tile server. Without it,
 # `compose run` first brings the services certbot depends on in line with

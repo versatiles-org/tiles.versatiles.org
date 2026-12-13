@@ -15,7 +15,7 @@ DOMAIN=tiles.example.org
 
 # The nginx image compose.yaml pins (compose only needs the two variables to
 # be set to something).
-NGINX_IMAGE=$(DOMAIN_NAME="$DOMAIN" RAM_DISK_GB=4 docker compose config --images | grep -E '^nginx:')
+NGINX_IMAGE=$(DOMAIN_NAME="$DOMAIN" RAM_DISK_GB=4 docker compose config --images | grep -E '(^|/)(server-)?nginx:')
 echo "Testing the nginx config with $NGINX_IMAGE"
 
 # A throwaway self-signed certificate where nginx expects the real one.

@@ -66,8 +66,10 @@ services:
     stop_grace_period: 3s
     # The slim variant: the same nginx, without the optional modules (njs,
     # xslt, image-filter, geoip, acme) and the libraries they pull in, such as
-    # libxml2. The config loads none of them.
-    image: nginx:1.31-alpine-slim
+    # libxml2. The config loads none of them. The patched image from
+    # status.versatiles.org (README, "Patched images"): the official one under
+    # the same tag, with Alpine's package updates on top.
+    image: ghcr.io/versatiles-org/server-nginx:1.31-alpine-slim
     restart: always
     depends_on:
       versatiles:
@@ -108,7 +110,9 @@ services:
 
   certbot:
     container_name: certbot
-    image: certbot/certbot:v5.10.0
+    # Patched like nginx (README, "Patched images"). bin/cert/renew.sh pulls it
+    # before each renewal.
+    image: ghcr.io/versatiles-org/server-certbot:v5.10.0
     # No depends_on on purpose: certbot needs the *running* nginx to serve its
     # challenge files, but `docker compose run` must not manage nginx for it —
     # that would recreate nginx (and the tile server) whenever their compose

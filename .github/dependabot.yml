@@ -15,11 +15,13 @@ updates:
         patterns:
           - "*"
 
-  # Image tags in compose.yaml (nginx, certbot). versatiles uses the moving
-  # `latest` tag and is not managed here (see "Upgrading versatiles" in the
-  # README). Deliberately not grouped: these are unrelated services with
-  # different risks, so each image gets a pull request of its own that can be
-  # tested, merged or left open independently.
+  # Image tags in compose.yaml (nginx, certbot): the patched images, which get
+  # a new tag once status.versatiles.org moves to one (README, "Patched
+  # images"); new builds under the same tag need no pull request.
+  # versatiles uses the moving `latest` tag and is not managed here (see
+  # "Upgrading versatiles" in the README). Deliberately not grouped: these are
+  # unrelated services with different risks, so each image gets a pull request
+  # of its own that can be tested, merged or left open independently.
   - package-ecosystem: docker-compose
     directory: /
     schedule:

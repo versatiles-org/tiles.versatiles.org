@@ -1,7 +1,9 @@
 name: Scan Images
 
 # -----------------------------------------------------------------------------
-# Weekly vulnerability scan of the images this server runs.
+# Daily vulnerability scan of the images this server runs, after
+# status.versatiles.org rebuilt the patched ones (02:00 UTC) and the server
+# pulled nginx (4:30; certbot is pulled before each renewal).
 #
 # status.versatiles.org and geocode.versatiles.org have a newer variant, which
 # reports to the private dashboard instead of code scanning. The image list
@@ -25,7 +27,7 @@ name: Scan Images
 
 on:
   schedule:
-    - cron: '0 6 * * 1' # Every Monday at 06:00 UTC
+    - cron: '0 5 * * *' # Every day at 05:00 UTC
   workflow_dispatch:
 
 permissions:
@@ -47,6 +49,9 @@ jobs:
 
       # One entry per distinct image: `ref` to scan, `service` if compose
       # builds it (empty otherwise), and a tag-free `category` for the results.
+      # The patched images keep the category of the official image they are
+      # built from: code scanning closes an alert only when a later scan of the
+      # same category no longer finds it.
       - name: List the images in the compose file
         id: list
         run: |
@@ -56,7 +61,9 @@ jobs:
                 | if .value.build then
                     {service: .key, ref: (.value.image // "\($project)-\(.key)"), name: .key}
                   else
-                    {service: "", ref: .value.image, name: (.value.image | sub(":[^:/]+$"; ""))}
+                    {service: "", ref: .value.image, name: (.value.image | sub(":[^:/]+$"; "")
+                      | sub("^ghcr\\.io/versatiles-org/server-certbot$"; "certbot/certbot")
+                      | sub("^ghcr\\.io/versatiles-org/server-"; ""))}
                   end
                 | select(.ref | startswith("versatiles/") | not)
                 | .category = "trivy-image-" + (.name | gsub("[^A-Za-z0-9._-]"; "-")) ]
