@@ -240,8 +240,10 @@ outdated=""
 for container in $containers; do
     IFS='|' read -r name ref image < <(docker inspect -f '{{.Name}}|{{.Config.Image}}|{{.Image}}' "$container")
     name=${name#/}
-    digests=$(docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' "$image" 2>/dev/null || true)
-    if [ -z "$digests" ]; then
+    # Compose labels the images it builds with its project.
+    IFS='|' read -r built digests < <(docker image inspect \
+        -f '{{index .Config.Labels "com.docker.compose.project"}}|{{range .RepoDigests}}{{.}} {{end}}' "$image" 2>/dev/null || echo '|')
+    if [ -n "$built" ]; then
         echo "$name: $ref was built here, so there is no published image to compare."
         continue
     fi
@@ -250,7 +252,10 @@ for container in $containers; do
         continue
     fi
     checked=$((checked + 1))
-    if grep -qF "@$published" <<<"$digests"; then
+    # Docker's containerd image store uses the published digest as the image's ID
+    # and forgets RepoDigests once a newer image is pulled under the tag. The
+    # older store keeps RepoDigests and has IDs of its own.
+    if [ "$image" = "$published" ] || grep -qF "@$published" <<<"$digests"; then
         echo "$name runs the published $ref."
     else
         outdated+="${outdated:+ }$name"

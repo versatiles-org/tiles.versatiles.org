@@ -4,7 +4,8 @@ set -euo pipefail
 # Sets up a daily cron job (7:30am) that runs bin/host/check.sh, which checks
 # that the server runs current images, packages and a current kernel, and
 # reports to the private dashboard (bin/cron/run.sh). 7:30 comes after the
-# nightly nginx rollout (4:30) and Debian's unattended upgrades (6:00 to 7:00).
+# nightly rollouts (4:30 and 5:00) and Debian's unattended upgrades (6:00 to
+# 7:00).
 # Safe to run again: it replaces an existing entry instead of adding a second.
 # Can be run independently or is called by bin/deploy/ensure.sh.
 

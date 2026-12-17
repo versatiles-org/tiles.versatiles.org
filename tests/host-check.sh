@@ -79,8 +79,9 @@ case "$1 $2" in
     c2) echo "/local|project-local|sha256:local" ;;
     esac ;;
 "image inspect") case $5 in
-    sha256:local) echo ;;
-    *) printf 'example.org:5000/web@sha256:index-%s\n\n' "${5#sha256:}" ;;
+    sha256:local) echo "project|" ;;
+    sha256:forgotten | sha256:index-*) echo "|" ;;
+    *) echo "|example.org:5000/web@sha256:index-${5#sha256:} " ;;
     esac ;;
 "buildx imagetools") [ "$REGISTRY_EXIT" = 0 ] || exit "$REGISTRY_EXIT"; printf %s "$WEB_PUBLISHED" ;;
 *) exit 2 ;;
@@ -173,6 +174,12 @@ export WEB_PUBLISHED=sha256:index-b
 expect 4 0 "^Everything is up to date\.$" "the published image passes"
 export WEB_PUBLISHED=sha256:index-c
 expect 5 0 "waiting for: web" "a finding that was gone starts again"
+
+defaults
+export WEB_IMAGE=sha256:index-a
+expect 0 0 "^Everything is up to date\.$" "an image whose ID is the published digest passes"
+export WEB_IMAGE=sha256:forgotten
+expect 0 0 "waiting for: web runs an older image" "an old image without digests isn't taken for one that was built here"
 
 defaults
 process 20 sshd /system.slice/ssh.service 100 old

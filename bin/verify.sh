@@ -368,6 +368,13 @@ else
     echo "     → Run: ./bin/nginx/setup_auto_update.sh"
 fi
 
+if crontab -l 2>/dev/null | grep -q "bin/versatiles/update.sh"; then
+    pass "Tile server update cron job is configured"
+else
+    warn "Tile server update cron job not found"
+    echo "     → Run: ./bin/versatiles/setup_auto_update.sh"
+fi
+
 if crontab -l 2>/dev/null | grep -q "bin/host/check.sh"; then
     pass "Host check cron job is configured"
 else
@@ -378,7 +385,7 @@ fi
 # The cron jobs report each run to the private dashboard on
 # status.versatiles.org (bin/cron/run.sh). Without a token they still run, but
 # a failure, or a job that stopped running, goes unnoticed.
-if [ "$(crontab -l 2>/dev/null | grep -cE 'bin/cron/run\.sh .*bin/(cert/renew|log/rotate|nginx/update|host/check)\.sh')" = "4" ]; then
+if [ "$(crontab -l 2>/dev/null | grep -cE 'bin/cron/run\.sh .*bin/(cert/renew|log/rotate|nginx/update|versatiles/update|host/check)\.sh')" = "5" ]; then
     pass "Cron jobs run through bin/cron/run.sh"
 else
     warn "Not every cron job runs through bin/cron/run.sh"

@@ -198,7 +198,7 @@ To re-apply infrastructure prerequisites without a full update (e.g., after chan
 This is idempotent and safe to run repeatedly. It ensures:
 - All volume directories exist with correct ownership
 - RAM disk is mounted
-- Cron jobs (cert renewal, log rotation, nginx updates, host check) are configured
+- Cron jobs (cert renewal, log rotation, nginx and tile server updates, host check) are configured
 
 Both `bin/deploy/setup.sh` and `bin/update.sh` call this automatically.
 
@@ -238,7 +238,7 @@ Because two tile server containers can exist for a moment, the tile server has n
 
 ### Upgrading versatiles
 
-The tile server follows the moving tag `versatiles/versatiles:latest` in `compose.yaml`. That one line also sets the version of the `versatiles` binary inside the `download-updater` image, so the server and the pipeline always run the same release. `bin/update.sh` pulls images on every run and replaces the tile server container without a gap whenever a new image arrived, so upgrades happen automatically — including major releases. Check the "Upgrading" notes of new major releases and, if something breaks, pin the tag in `compose.yaml` to the last known-good version (`versatiles/versatiles:vX.Y.Z`) and run `./bin/update.sh` to roll back.
+The tile server follows the moving tag `versatiles/versatiles:latest` in `compose.yaml`. That one line also sets the version of the `versatiles` binary inside the `download-updater` image, so the server and the pipeline always run the same release. `bin/update.sh` pulls images on every run and replaces the tile server container without a gap whenever a new image arrived, so every run upgrades to the newest release — including major ones. (The [nightly rollout](#tile-server-updates) never changes the version.) Check the "Upgrading" notes of new major releases and, if something breaks, pin the tag in `compose.yaml` to the last known-good version (`versatiles/versatiles:vX.Y.Z`) and run `./bin/update.sh` to roll back.
 
 ### Which versions are running
 
@@ -263,7 +263,7 @@ status.versatiles.org builds them, daily at 02:00 UTC when Alpine has updates. T
 
 ### Security scan
 
-`.github/workflows/scan-images.yml` scans the images this server runs for known vulnerabilities every day at 05:00 UTC: nginx, certbot and the `download-updater` image it builds. The tile server image is scanned in versatiles-docker. The list comes from `compose.yaml`, so a version bump there needs no change to the workflow. A run fails, and GitHub sends a failure email, when an image has a CRITICAL or HIGH vulnerability with a fix available; the findings are under Security → Code scanning. The scan checks the images in the registry, not the server (the [host check](#host-check) does that): a new nginx image is rolled out daily (see [nginx updates](#nginx-updates)), certbot is pulled before each renewal, and the `download-updater` is rebuilt by `./bin/update.sh`. Trivy can't check nginx itself in the official nginx image, only the other packages in it (the workflow explains why).
+`.github/workflows/scan-images.yml` scans the images this server runs for known vulnerabilities every day at 05:00 UTC: nginx, certbot and the `download-updater` image it builds. The tile server image is scanned in versatiles-docker. The list comes from `compose.yaml`, so a version bump there needs no change to the workflow. A run fails, and GitHub sends a failure email, when an image has a CRITICAL or HIGH vulnerability with a fix available; the findings are under Security → Code scanning. The scan checks the images in the registry, not the server (the [host check](#host-check) does that): new nginx and tile server images are rolled out daily (see [nginx updates](#nginx-updates) and [Tile server updates](#tile-server-updates)), certbot is pulled before each renewal, and the `download-updater` is rebuilt by `./bin/update.sh`. Trivy can't check nginx itself in the official nginx image, only the other packages in it (the workflow explains why).
 
 ### Certificate Renewal
 
@@ -287,6 +287,18 @@ The rollout only picks up new images under the tag `compose.yaml` names (`server
 ```bash
 ./bin/nginx/check_version.sh 1.31.10   # check a version by hand
 ```
+
+### Tile server updates
+
+versatiles-docker rebuilds the tile server image whenever Alpine has updates for a package in it. A daily cron job (5am, set up by `bin/deploy/ensure.sh`) rolls such a rebuild out without waiting for the next `./bin/update.sh`:
+
+```bash
+./bin/versatiles/update.sh   # what the cron job runs; safe to run by hand
+```
+
+It pulls the image and does nothing else unless a newer one arrived under the same tag. It replaces the container without a gap, as described under [Update](#update), and runs `./bin/verify.sh`. If the new container does not become healthy, it is removed and the old one keeps serving. It never pulls code, touches tile data or clears the cache, and it skips the run when `compose.yaml` describes the tile server differently from the running container.
+
+It only rolls out the versatiles version that already runs. A new release waits for `./bin/update.sh`, because it may need a look at its upgrade notes; the job's report then says so, and the [host check](#host-check) fails after 2 days as a reminder. The output goes to `/var/log/versatiles-update.log`; it exits 1 whenever something needs a look.
 
 ### Host check
 
@@ -312,13 +324,13 @@ Until then it passes, and its last line says what is waiting; `volumes/host-chec
 
 What to do about a finding:
 
-- **An older image:** `./bin/update.sh` pulls all images and replaces the containers.
+- **An older image:** nginx and the tile server are rolled out every night, so look at that job's report first. For the tile server it usually means that a new versatiles release is out, which waits for `./bin/update.sh`.
 - **A replaced library:** a process keeps the old file until it is restarted, so `systemctl restart <service>`, for example for `ssh`. For `dbus`, `systemd-logind` and the like, reboot instead. `init.scope` is systemd itself: `systemctl daemon-reexec`.
 - **Docker or containerd:** restarting or updating them (`apt-get install docker-ce docker-ce-cli containerd.io`) interrupts all containers, so do it at a quiet time. An update also loads the new libraries.
 
 ### Cron job reports
 
-The cron jobs (certificate renewal, log rotation, nginx updates, host check) run through `bin/cron/run.sh`, which reports each run to the private dashboard on status.versatiles.org: the exit code, the last line of output, and when the next run is due, so a job that stops running shows too. The job's output still goes to its log file, and a report that fails never fails the job. These reports stay private, because some of them concern security.
+The cron jobs (certificate renewal, log rotation, nginx and tile server updates, host check) run through `bin/cron/run.sh`, which reports each run to the private dashboard on status.versatiles.org: the exit code, the last line of output, and when the next run is due, so a job that stops running shows too. The job's output still goes to its log file, and a report that fails never fails the job. These reports stay private, because some of them concern security.
 
 To turn them on, copy `REPORT_TOKEN_TILES` from status.versatiles.org's `.env` into this server's `.env` as `REPORT_TOKEN`. `./bin/verify.sh` warns while it is missing. To check it by hand:
 
