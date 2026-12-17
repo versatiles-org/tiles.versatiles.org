@@ -63,6 +63,14 @@ jobs:
       - name: nginx version check test
         run: ./tests/nginx-version.sh
 
+  # bin/host/check.sh tells whether the server runs current images and packages.
+  host-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Host check test
+        run: ./tests/host-check.sh
+
   yaml:
     runs-on: ubuntu-latest
     steps:

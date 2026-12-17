@@ -198,7 +198,7 @@ To re-apply infrastructure prerequisites without a full update (e.g., after chan
 This is idempotent and safe to run repeatedly. It ensures:
 - All volume directories exist with correct ownership
 - RAM disk is mounted
-- Cron jobs (cert renewal, log rotation) are configured
+- Cron jobs (cert renewal, log rotation, nginx updates, host check) are configured
 
 Both `bin/deploy/setup.sh` and `bin/update.sh` call this automatically.
 
@@ -263,7 +263,7 @@ status.versatiles.org builds them, daily at 02:00 UTC when Alpine has updates. T
 
 ### Security scan
 
-`.github/workflows/scan-images.yml` scans the images this server runs for known vulnerabilities every day at 05:00 UTC: nginx, certbot and the `download-updater` image it builds. The tile server image is scanned in versatiles-docker. The list comes from `compose.yaml`, so a version bump there needs no change to the workflow. A run fails, and GitHub sends a failure email, when an image has a CRITICAL or HIGH vulnerability with a fix available; the findings are under Security → Code scanning. The scan checks the images in the registry, not the server: a new nginx image is rolled out daily (see [nginx updates](#nginx-updates)), certbot is pulled before each renewal, and the `download-updater` is rebuilt by `./bin/update.sh`. Trivy can't check nginx itself in the official nginx image, only the other packages in it (the workflow explains why).
+`.github/workflows/scan-images.yml` scans the images this server runs for known vulnerabilities every day at 05:00 UTC: nginx, certbot and the `download-updater` image it builds. The tile server image is scanned in versatiles-docker. The list comes from `compose.yaml`, so a version bump there needs no change to the workflow. A run fails, and GitHub sends a failure email, when an image has a CRITICAL or HIGH vulnerability with a fix available; the findings are under Security → Code scanning. The scan checks the images in the registry, not the server (the [host check](#host-check) does that): a new nginx image is rolled out daily (see [nginx updates](#nginx-updates)), certbot is pulled before each renewal, and the `download-updater` is rebuilt by `./bin/update.sh`. Trivy can't check nginx itself in the official nginx image, only the other packages in it (the workflow explains why).
 
 ### Certificate Renewal
 
@@ -288,9 +288,37 @@ The rollout only picks up new images under the tag `compose.yaml` names (`server
 ./bin/nginx/check_version.sh 1.31.10   # check a version by hand
 ```
 
+### Host check
+
+A daily cron job (7:30am, set up by `bin/deploy/ensure.sh`) runs `bin/host/check.sh`, which checks that the server really runs what is published and installed. It changes nothing but apt's package lists, and fails when one of these is overdue:
+
+| What | Fails after |
+|---|---|
+| a running container whose image isn't the one published under its tag | 2 days |
+| a pending Debian security update (unattended upgrades should install it) | 2 days |
+| a reboot for a newer installed kernel (not in an LXC container) | 2 days |
+| SSH still using a library that an update has replaced | 2 days |
+| something it couldn't check, such as a registry that doesn't answer | 2 days |
+| any other service still using a replaced library | 7 days |
+| Docker or containerd still using a replaced library | 14 days |
+| a newer Docker or containerd, which are updated by hand | 14 days |
+| less than 6 months until the end of Debian's long-term support | at once |
+
+Until then it passes, and its last line says what is waiting; `volumes/host-check/first-seen` notes since when. Its output goes to `/var/log/host-check.log`.
+
+```bash
+./bin/host/check.sh   # run it by hand, as root
+```
+
+What to do about a finding:
+
+- **An older image:** `./bin/update.sh` pulls all images and replaces the containers.
+- **A replaced library:** a process keeps the old file until it is restarted, so `systemctl restart <service>`, for example for `ssh`. For `dbus`, `systemd-logind` and the like, reboot instead. `init.scope` is systemd itself: `systemctl daemon-reexec`.
+- **Docker or containerd:** restarting or updating them (`apt-get install docker-ce docker-ce-cli containerd.io`) interrupts all containers, so do it at a quiet time. An update also loads the new libraries.
+
 ### Cron job reports
 
-The cron jobs (certificate renewal, log rotation, nginx updates) run through `bin/cron/run.sh`, which reports each run to the private dashboard on status.versatiles.org: the exit code, the last line of output, and when the next run is due, so a job that stops running shows too. The job's output still goes to its log file, and a report that fails never fails the job. These reports stay private, because some of them concern security.
+The cron jobs (certificate renewal, log rotation, nginx updates, host check) run through `bin/cron/run.sh`, which reports each run to the private dashboard on status.versatiles.org: the exit code, the last line of output, and when the next run is due, so a job that stops running shows too. The job's output still goes to its log file, and a report that fails never fails the job. These reports stay private, because some of them concern security.
 
 To turn them on, copy `REPORT_TOKEN_TILES` from status.versatiles.org's `.env` into this server's `.env` as `REPORT_TOKEN`. `./bin/verify.sh` warns while it is missing. To check it by hand:
 

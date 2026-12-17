@@ -40,5 +40,6 @@ echo "Ensuring cron jobs..."
 ./bin/cert/setup_renewal.sh
 ./bin/log/setup_rotation.sh
 ./bin/nginx/setup_auto_update.sh
+./bin/host/setup_cron.sh
 
 echo "Infrastructure prerequisites OK."
