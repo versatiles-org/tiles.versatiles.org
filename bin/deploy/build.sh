@@ -58,8 +58,10 @@ docker compose --profile donotstart pull
 # Build custom images. `--pull` refreshes the base images the Dockerfile names
 # (alpine:3 and the versatiles image) instead of reusing whatever is
 # cached locally, so the updater does not fall behind the moving alpine tag.
+# A new BUILD_DATE makes the Dockerfile's `apk upgrade` run again, so package
+# fixes that came after the alpine:3 image arrive too.
 echo "Building Docker images..."
-docker compose build --pull download-updater
+docker compose build --pull --build-arg "BUILD_DATE=$(date -u +%FT%T)" download-updater
 
 # Propagate the asset-changed signal so the caller can reload + clear cache.
 if [ "$ASSETS_CHANGED" = "true" ]; then

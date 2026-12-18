@@ -19,7 +19,11 @@ FROM alpine:3
 
 # aria2 for fast parallel CDN downloads; curl for fetching the .md5 sidecars;
 # jq for reading the source manifest (sources.json); bash for the update script.
-RUN apk add --no-cache aria2 curl jq bash
+# `apk upgrade` first, so a fix in an Alpine package arrives
+# without waiting for the next alpine:3 image. BUILD_DATE is new for each
+# build (bin/deploy/build.sh sets it), so this layer isn't taken from the cache.
+ARG BUILD_DATE
+RUN apk upgrade --no-cache && apk add --no-cache aria2 curl jq bash
 
 # versatiles CLI for `convert` (VPL builds: subsets, merges, …). Static binary,
 # so no runtime dependencies are needed.
