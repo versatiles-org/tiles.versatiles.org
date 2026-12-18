@@ -5,7 +5,7 @@ tile server, driven by a declarative source manifest ([`sources.json`](sources.j
 
 It is a single bash script (`update-tiles.sh`) running in a minimal Alpine container with `aria2c`
 (parallel downloads), `curl`, `jq` (reads the manifest), and the `versatiles` CLI (builds derived
-datasets via [VPL](https://docs.versatiles.org)). It is invoked once per run via `docker compose run
+datasets via [VPL](https://versatiles.org/versatiles-rs/vpl/)). It is invoked once per run via `docker compose run
 --rm download-updater [--mode=…]` — there is no long-running process.
 
 ## Source of truth
@@ -56,7 +56,7 @@ server's local tiles dir, `/data/tiles`). `vpl` serve/transitional pipelines are
 `versatiles_conf/<name>.serve.vpl` / `<name>.transitional.vpl` and referenced from the yaml; stale
 `.vpl` files are pruned each run.
 
-To **add or finetune a source** (zoom limit, merge, attribution via `meta_update`, …), edit
+To **add or finetune a source** (zoom limit, merge, attribution via [`meta_update`](https://versatiles.org/versatiles-rs/vpl/meta_update.html), …), edit
 `sources.json` — no changes to `update-tiles.sh`.
 
 JSON has no comments, so use a **`"//"` key** for notes (a string or array of strings). The engine
