@@ -14,7 +14,7 @@ CRON_NIGHTLY="10 0 * * * cd '${PROJECT_DIR}' && ./bin/cron/run.sh log-rotate 864
 
 CURRENT=$(crontab -l 2>/dev/null || true)
 
-if echo "$CURRENT" | grep -qxF "$CRON_NIGHTLY" \
+if grep -qxF "$CRON_NIGHTLY" <<<"$CURRENT" \
     && [ "$(echo "$CURRENT" | grep -c "bin/log/rotate.sh")" = "1" ]; then
     echo "Log rotation cron job already configured"
 else

@@ -99,7 +99,7 @@ esac
 
 # Check ports 80 and 443
 for port in 80 443; do
-	if ss -tlnp 2>/dev/null | grep -q ":${port} " || lsof -i ":${port}" &>/dev/null; then
+	if grep -q ":${port} " < <(ss -tlnp 2>/dev/null) || lsof -i ":${port}" &>/dev/null; then
 		fail "Port ${port} is already in use"
 	else
 		pass "Port ${port} is available"

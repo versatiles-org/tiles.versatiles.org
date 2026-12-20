@@ -10,7 +10,7 @@ cd "$(dirname "$0")/../.."
 PROJECT_DIR="$(pwd)"
 CRON_CMD="0 3 * * 0 cd '${PROJECT_DIR}' && ./bin/cron/run.sh cert-renew 604800 ./bin/cert/renew.sh >> /var/log/cert-renewal.log 2>&1"
 
-if crontab -l 2>/dev/null | grep -qxF "$CRON_CMD"; then
+if grep -qxF "$CRON_CMD" < <(crontab -l 2>/dev/null); then
     echo "Certificate renewal cron job already configured"
 else
     # Replace any existing renewal entry (e.g. one pointing to an old project path)

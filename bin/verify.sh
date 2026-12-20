@@ -115,7 +115,7 @@ CERT_PATH="./volumes/nginx-cert/live/${DOMAIN_NAME}/fullchain.pem"
 CERT_MIN_DAYS=14
 if [ -f "$CERT_PATH" ]; then
     ISSUER=$(openssl x509 -in "$CERT_PATH" -noout -issuer 2>/dev/null || echo "")
-    if echo "$ISSUER" | grep -qi "Let's Encrypt"; then
+    if grep -qi "Let's Encrypt" <<<"$ISSUER"; then
         EXPIRY=$(openssl x509 -in "$CERT_PATH" -noout -enddate 2>/dev/null | cut -d= -f2)
         # Certificates are renewed by a weekly cron job once they have 30 days
         # left. Less than $CERT_MIN_DAYS days means renewal has been failing for
@@ -235,7 +235,7 @@ CORS_PATHS=(
 for path in "${CORS_PATHS[@]}"; do
     HEADERS=$(http_headers "${BASE}${path}" -H "Origin: https://example.com")
     STATUS=$(echo "$HEADERS" | head -n 1)
-    if echo "$STATUS" | grep -q " 200" && [ "$(header_value "$HEADERS" access-control-allow-origin)" = "*" ]; then
+    if grep -q " 200" <<<"$STATUS" && [ "$(header_value "$HEADERS" access-control-allow-origin)" = "*" ]; then
         pass "CORS header present on ${path}"
     else
         fail "CORS check failed on ${path} (status line: ${STATUS:-none})"
@@ -353,35 +353,35 @@ done
 # -----------------------------------------------------------------------------
 echo ""
 echo "10. Checking cron jobs..."
-if crontab -l 2>/dev/null | grep -q "bin/cert/renew.sh"; then
+if grep -q "bin/cert/renew.sh" < <(crontab -l 2>/dev/null); then
     pass "Certificate renewal cron job is configured"
 else
     warn "Certificate renewal cron job not found"
     echo "     → Run: ./bin/cert/setup_renewal.sh"
 fi
 
-if crontab -l 2>/dev/null | grep -q "bin/log/rotate.sh"; then
+if grep -q "bin/log/rotate.sh" < <(crontab -l 2>/dev/null); then
     pass "Log rotation cron job is configured"
 else
     warn "Log rotation cron job not found"
     echo "     → Run: ./bin/log/setup_rotation.sh"
 fi
 
-if crontab -l 2>/dev/null | grep -q "bin/nginx/update.sh"; then
+if grep -q "bin/nginx/update.sh" < <(crontab -l 2>/dev/null); then
     pass "nginx update cron job is configured"
 else
     warn "nginx update cron job not found"
     echo "     → Run: ./bin/nginx/setup_auto_update.sh"
 fi
 
-if crontab -l 2>/dev/null | grep -q "bin/versatiles/update.sh"; then
+if grep -q "bin/versatiles/update.sh" < <(crontab -l 2>/dev/null); then
     pass "Tile server update cron job is configured"
 else
     warn "Tile server update cron job not found"
     echo "     → Run: ./bin/versatiles/setup_auto_update.sh"
 fi
 
-if crontab -l 2>/dev/null | grep -q "bin/host/check.sh"; then
+if grep -q "bin/host/check.sh" < <(crontab -l 2>/dev/null); then
     pass "Host check cron job is configured"
 else
     warn "Host check cron job not found"
