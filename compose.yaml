@@ -112,7 +112,7 @@ services:
     container_name: certbot
     # Patched like nginx (README, "Patched images"). bin/cert/renew.sh pulls it
     # before each renewal.
-    image: ghcr.io/versatiles-org/server-certbot:v5.10.0
+    image: ghcr.io/versatiles-org/server-certbot:v5.12.0
     # No depends_on on purpose: certbot needs the *running* nginx to serve its
     # challenge files, but `docker compose run` must not manage nginx for it —
     # that would recreate nginx (and the tile server) whenever their compose
