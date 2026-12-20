@@ -71,6 +71,14 @@ jobs:
       - name: Host check test
         run: ./tests/host-check.sh
 
+  # bin/log/cost_estimate.sh counts map starts and calculates prices.
+  cost-estimate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Cost estimate test
+        run: ./tests/cost-estimate.sh
+
   yaml:
     runs-on: ubuntu-latest
     steps:

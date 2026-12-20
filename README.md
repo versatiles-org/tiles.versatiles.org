@@ -387,6 +387,21 @@ For a per-month overview — tile requests, tile data, and total data per month 
 
 It prints one row per month (`month`, `tiles`, `tile_MB`, `total_MB`), oldest first. The month comes from each line's hour column (UTC); older lines without one use the file name, and those in the live log show as `current`. With no arguments it reads all `referer_stats*.tsv.gz`; pass specific files to scope it.
 
+To estimate what the sites using the server would pay at Mapbox and MapTiler, use:
+
+```bash
+./bin/log/cost_estimate.sh                  # last complete month (default)
+./bin/log/cost_estimate.sh --month 2026-12  # a specific rotated month
+```
+
+It lists each site with its tile requests, its map starts and the monthly prices in USD, both by sessions and by tile requests. Map starts are counted from the sprite, style and glyph files a map loads once when it starts; they are unknown (`?`) for sites that host these files themselves, and too low for months before December 2026. The comments in the script explain the method and its limits. The vendors' prices are constants in the script with the date they were checked: update them when they change.
+
+To group domains by company, create `volumes/companies.tsv` (not in git), tab-separated, with one domain per line; it includes the subdomains. The type is `commercial` (may not use MapTiler's free plan), `non-commercial` or `ignore`:
+
+```
+example.com	Example Inc.	commercial
+```
+
 ## Development
 
 This repository is shell scripts (`bin/`, `download/update-tiles.sh`), a Docker
@@ -416,5 +431,6 @@ Before submitting a PR, run the same checks as CI (`.github/workflows/ci.yml`):
 3. YAML lints cleanly: `yamllint compose.yaml`
 4. The nginx config loads: `./tests/nginx-config.sh` — renders the template and runs `nginx -t` in the pinned nginx image.
 5. The update pipeline generates the expected configuration: `./tests/pipeline.sh` — builds the updater image and compares the `versatiles.yaml` it writes with the files in `tests/expected/`. After an intended change to `download/sources.json` or the generator, update those files to match the diff the test prints.
+6. The cost estimate counts and calculates correctly: `./tests/cost-estimate.sh` — runs `bin/log/cost_estimate.sh` on a made-up log. After a price change, update the expected values in the test.
 
 Tests 4 and 5 need Docker, start no server and download no tile data.
