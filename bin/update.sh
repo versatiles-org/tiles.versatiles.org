@@ -48,7 +48,11 @@ set -euo pipefail
 #   4. (only if step 3 returned 0) reload the tile server
 #        Tile server picks up the transitional config and serves stale
 #        tilesets from the CDN so it stays available while step 5 downloads
-#        the new files. Same mechanism as step 6.
+#        the new files. Normally a SIGHUP: the running container reloads the
+#        new versatiles.yaml in place (tile sources updated incrementally,
+#        in-flight requests complete). If the container is out of date (new
+#        image pulled in step 2, changed definition in compose.yaml), it is
+#        replaced instead, as in step 6.
 #
 #   5. download-updater --mode=finalize  (Phase 2)
 #        Deletes stale local files and (re)builds missing/changed datasets —
@@ -56,16 +60,13 @@ set -euo pipefail
 #        versatiles convert (see download/sources.json). Then rewrites
 #        versatiles.yaml to serve everything via each dataset's serveCurrent.
 #
-#   6. reload the tile server (apply_tile_server in helpers.sh)
-#        Tile server picks up the final local-disk config. Normally a SIGHUP:
-#        the running container reloads the new versatiles.yaml in place (tile
-#        sources updated incrementally, in-flight requests complete).
-#        The container is replaced instead when it is out of date (new image
-#        pulled in step 2, changed definition in compose.yaml) or when step 2
-#        refreshed the frontend/styles tars, which a reload cannot pick up —
-#        see $TILE_SERVER_MODE below. Replacing is gap-free: the new container
-#        starts next to the old one, which is stopped once the new one is
-#        healthy.
+#   6. replace the tile server container (replace_tile_server in helpers.sh)
+#        Tile server picks up the final local-disk config and the new files.
+#        A SIGHUP is not enough: a reload compares the config, not the files,
+#        and a dataset downloaded again keeps its path, so the old file would
+#        stay open and be served. The same goes for the frontend/styles tars.
+#        Replacing is gap-free: the new container starts next to the old one,
+#        which is stopped once the new one is healthy.
 #
 #   7. reload nginx
 #        Applies nginx config changes pulled in step 1 — nginx/nginx.conf and
@@ -93,7 +94,7 @@ set -euo pipefail
 #
 #   Path A — files changed (prepare exits 0):
 #     1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10
-#     The tile server is reloaded twice (transitional config, then final).
+#     The tile server is reloaded (transitional config), then replaced (final).
 #     In between, stale tilesets are served from the CDN so there is no
 #     outage.
 #
@@ -104,8 +105,9 @@ set -euo pipefail
 #     nothing else would apply it; it reloads in place, or recreates the nginx
 #     container if that is out of date. The tile
 #     server container is replaced (6) when step 2 fetched a new frontend or
-#     styles bundle, or when the container is out of date — a new image or a
-#     changed compose.yaml — and the cache is cleared afterwards (8).
+#     styles bundle, when the container is out of date — a new image or a
+#     changed compose.yaml — or when it is older than the tile data, because an
+#     earlier update stopped before step 6. The cache is cleared afterwards (8).
 #     Verification (10) catches infra drift (expired certs, etc).
 #
 #   Path C — error during prepare (exit 1):
@@ -221,35 +223,6 @@ else
   ASSETS_CHANGED=false
 fi
 
-# How the tile server picks up what changed (see apply_tile_server in
-# helpers.sh).
-#
-# SIGHUP is the cheapest path and is enough for tile data: the download pipeline
-# rewrites each dataset's `src:` in versatiles.yaml, so the reload sees a
-# changed config and swaps the sources.
-#
-# It is NOT enough for the frontend/styles tars. Their `static:` entries name
-# fixed paths (/data/frontend/frontend.br.tar, styles.tar) that are identical
-# before and after a release, and versatiles' reload diffs the *config*, not the
-# file contents — apply_static_source_diff() returns early on an unchanged
-# static section. The tar is read into memory in full at load time, so the
-# container keeps serving the bytes it read at startup: a SIGHUP after a
-# frontend update is a silent no-op and the old frontend stays live.
-#
-# So when build.sh refreshed the assets, the tile server container is replaced:
-# a new one is started next to the old one and reads the new tars, and the old
-# one is stopped once the new one is healthy — no gap.
-#
-# Independent of this choice, apply_tile_server replaces the container whenever
-# it is out of date (a new image pulled in step 2, or a changed definition in
-# compose.yaml), so a pending image is applied on every run, not only when tile
-# data happens to change.
-if [ "$ASSETS_CHANGED" = "true" ]; then
-  TILE_SERVER_MODE=replace
-else
-  TILE_SERVER_MODE=sighup
-fi
-
 # Phase 1: check what needs updating; generate transitional configs
 echo "Running download pipeline (prepare)..."
 set +e
@@ -289,22 +262,29 @@ if [ $PREPARE_EXIT -eq 2 ]; then
     wait_for_healthy nginx
   fi
 
-  # The tile server. Even without new tile data there are two reasons to replace
+  # The tile server. Even without new tile data there are three reasons to replace
   # its container:
   #   - build.sh downloaded a new frontend/styles bundle. Those are served from
-  #     a tar that versatiles reads only at startup (see $TILE_SERVER_MODE), so
-  #     the download alone changes nothing a client can see.
+  #     a tar that versatiles reads only at startup, so the download alone
+  #     changes nothing a client can see.
   #   - the container is out of date: step 2 pulled a new image, or compose.yaml
   #     changed (a new version pin, mounts, logging limits, …).
-  # Either way the replacement is gap-free (replace_tile_server), and the cache
+  #   - the container is older than the tile data: an earlier update downloaded
+  #     it, but stopped before it replaced the container.
+  # In each case the replacement is gap-free (replace_tile_server), and the cache
   # is cleared afterwards — what the new container serves may differ.
   TILE_SERVER_REPLACED=false
+  NEWER_DATASETS=$(datasets_newer_than_tile_server) || NEWER_DATASETS=""
   if [ "$ASSETS_CHANGED" = "true" ]; then
     echo "Tile data unchanged, but frontend/styles changed — replacing the tile server container."
     replace_tile_server
     TILE_SERVER_REPLACED=true
   elif service_has_pending_change versatiles; then
     echo "Tile data unchanged, but the tile server container is out of date (new image or changed compose definition) — replacing it."
+    replace_tile_server
+    TILE_SERVER_REPLACED=true
+  elif [ -n "$NEWER_DATASETS" ]; then
+    echo "The tile server container is older than the data of: ${NEWER_DATASETS//$'\n'/ } — replacing it."
     replace_tile_server
     TILE_SERVER_REPLACED=true
   else
@@ -338,11 +318,12 @@ wait_for_healthy versatiles
 echo "Running download pipeline (finalize)..."
 docker compose run --rm download-updater --mode=finalize
 
-# Tile server picks up the final local-disk config. Normally a SIGHUP reload; a
-# gap-free container replacement when the frontend/styles tars changed, which a
-# reload cannot pick up (see $TILE_SERVER_MODE above).
-echo "Reloading tile server with local files..."
-apply_tile_server "$TILE_SERVER_MODE"
+# Always replace the container, gap-free: a SIGHUP reload only reopens a tile
+# source whose `src:` changed, and a dataset downloaded again keeps its path, so
+# the tile server would go on serving the old file. The new container also reads
+# the frontend/styles tars that step 2 may have refreshed.
+echo "Replacing the tile server so that it opens the new files..."
+apply_tile_server replace
 wait_for_healthy versatiles
 
 # Apply the nginx config pulled in step 1 (re-render the templates, graceful

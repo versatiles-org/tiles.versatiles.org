@@ -79,6 +79,14 @@ jobs:
       - name: Cost estimate test
         run: ./tests/cost-estimate.sh
 
+  # helpers.sh tells whether the tile server is older than its tile data.
+  tile-data-age:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tile data age test
+        run: ./tests/tile-data-age.sh
+
   yaml:
     runs-on: ubuntu-latest
     steps:

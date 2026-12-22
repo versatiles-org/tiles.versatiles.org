@@ -155,6 +155,37 @@ replace_tile_server() {
 	echo "Tile server replaced."
 }
 
+# Print the names of the datasets whose local file was installed after a running
+# tile server container started, one per line. That container may still read the
+# file it replaced: a SIGHUP reload does not reopen a file under an unchanged
+# `src:`, so only a new container is certain to serve the new data.
+#
+# The time is that of <name>.versatiles.md5, which update-tiles.sh writes right
+# after it has put the new file in place. The folder is the one mounted in the
+# container, so this needs no TILES_DIR from .env.
+#
+# Returns 1 when it cannot tell (no running container, no tile folder mounted).
+datasets_newer_than_tile_server() {
+	local cids cid started started_s dir file file_s names=""
+	cids=$(docker compose ps -q versatiles 2>/dev/null) || return 1
+	[ -n "$cids" ] || return 1
+	for cid in $cids; do
+		started=$(docker inspect -f '{{.State.StartedAt}}' "$cid") || return 1
+		started="${started%%[.Z]*}"   # UTC, without the fraction and the Z
+		started_s=$(date -d "${started}Z" +%s 2>/dev/null || date -j -u -f '%Y-%m-%dT%H:%M:%S' "$started" +%s 2>/dev/null) || return 1
+		dir=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data/tiles"}}{{.Source}}{{end}}{{end}}' "$cid") || return 1
+		[ -d "$dir" ] || return 1
+		for file in "$dir"/*.versatiles.md5; do
+			[ -e "$file" ] || continue
+			file_s=$(stat -c '%Y' "$file" 2>/dev/null || stat -f '%m' "$file" 2>/dev/null) || return 1
+			if [ "$file_s" -gt "$started_s" ]; then
+				names+="$(basename "$file" .versatiles.md5)"$'\n'
+			fi
+		done
+	done
+	printf '%s' "$names" | sort -u
+}
+
 # Make the tile server pick up a change, in the cheapest way that works.
 #
 # Usage: apply_tile_server <mode>
@@ -163,10 +194,10 @@ replace_tile_server() {
 #            requests complete). But if the container itself is out of date
 #            (see service_has_pending_change), it is replaced instead — the new
 #            container reads the new versatiles.yaml as well.
-#   replace  Always replace the container. Needed for what versatiles reads only
-#            at startup, above all the frontend/styles tars: their `static:`
-#            paths are the same before and after a release, so a SIGHUP reload
-#            sees nothing to do.
+#   replace  Always replace the container. Needed when a file changed under the
+#            same path: the frontend/styles tars, or a dataset that was
+#            downloaded again. A SIGHUP reload compares the config, not the
+#            files, so it sees nothing to do.
 apply_tile_server() {
 	local mode="$1"
 	case "$mode" in

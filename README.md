@@ -166,7 +166,7 @@ The script runs a safe two-phase update that keeps the tile server available thr
 
 **5. download-updater `--mode=finalize`** (Phase 2) — deletes datasets no longer listed and (re)builds new/changed ones: most are downloaded, derived datasets (e.g. satellite) are built with `versatiles convert`. Then writes the final `versatiles.yaml`. How builds and the generated config work: [`download/README.md`](download/README.md).
 
-**6. Reload tile server — local files.** Again a SIGHUP. Datasets are now served from local disk at full speed (satellite still reads its high zoom levels from the CDN).
+**6. Replace the tile server container — local files.** A SIGHUP is not enough here: versatiles only reopens a tile source whose entry in `versatiles.yaml` changed, and a dataset that was downloaded again keeps its path. Datasets are now served from local disk at full speed (satellite still reads its high zoom levels from the CDN).
 
 **7. Reload nginx** — re-render the config templates, test the result with `nginx -t` and reload gracefully. This applies nginx config changes from step 1, both `nginx/nginx.conf` and the templates; an invalid config stops the update before it is loaded. If the nginx container itself is out of date — a new nginx image was pulled, or its definition in `compose.yaml` changed — it is recreated instead. That is the one step that cannot be done without a gap: only one container can hold ports 80/443, so new connections are refused until the replacement listens — about 3 seconds.
 
@@ -176,10 +176,11 @@ The script runs a safe two-phase update that keeps the tile server available thr
 
 **10. `bin/verify.sh`** — smoke-test the live endpoints to confirm the deployment succeeded.
 
-**Without new tile data** (prepare exited 2), steps 4–6 are skipped. nginx is reloaded or recreated as in step 7, and the tile server container is replaced if it needs to be — see below — followed by the cache clear (8), the version file (9) and the verification (10).
+**Without new tile data** (prepare exited 2), steps 4 and 5 are skipped. nginx is reloaded or recreated as in step 7, and the tile server container is replaced if it needs to be — see below — followed by the cache clear (8), the version file (9) and the verification (10).
 
 **When the tile server container is replaced instead of reloaded.** A SIGHUP only re-reads `versatiles.yaml`. The container is replaced when
 
+- new tile data was installed (step 6), also by an earlier update that stopped before it replaced the container,
 - a new frontend or styles bundle was downloaded in step 2 (versatiles reads those tars only at startup), or
 - the container is out of date: a new image was pulled, or its definition in `compose.yaml` changed (version pin, mounts, logging, …).
 
@@ -432,5 +433,6 @@ Before submitting a PR, run the same checks as CI (`.github/workflows/ci.yml`):
 4. The nginx config loads: `./tests/nginx-config.sh` — renders the template and runs `nginx -t` in the pinned nginx image.
 5. The update pipeline generates the expected configuration: `./tests/pipeline.sh` — builds the updater image and compares the `versatiles.yaml` it writes with the files in `tests/expected/`. After an intended change to `download/sources.json` or the generator, update those files to match the diff the test prints.
 6. The cost estimate counts and calculates correctly: `./tests/cost-estimate.sh` — runs `bin/log/cost_estimate.sh` on a made-up log. After a price change, update the expected values in the test.
+7. Outdated tile servers are recognised: `./tests/tile-data-age.sh` — compares made-up tile files with the start time of a stand-in container.
 
 Tests 4 and 5 need Docker, start no server and download no tile data.

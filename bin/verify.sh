@@ -98,6 +98,17 @@ for service in versatiles nginx; do
     fi
 done
 
+# A tile server that started before a dataset was replaced still serves the old
+# file, although every request below succeeds.
+if ! NEWER_DATASETS=$(datasets_newer_than_tile_server); then
+    warn "Could not compare the start of the tile server with the age of the tile data"
+elif [ -n "$NEWER_DATASETS" ]; then
+    fail "The tile server is older than the data of: ${NEWER_DATASETS//$'\n'/ } — it may still serve the old files"
+    echo "     → Run: ./bin/restart.sh"
+else
+    pass "The tile server is newer than all local tile data"
+fi
+
 # -----------------------------------------------------------------------------
 echo ""
 echo "2. Checking nginx configuration..."
