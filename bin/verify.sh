@@ -170,13 +170,14 @@ TILESETS=$(python3 -c 'import json; print(" ".join(d["name"] for d in json.load(
 if [ -z "$TILESETS" ]; then
     fail "Could not read the tileset names from download/sources.json"
 fi
+# Tile 4/12/6 (Tibet) has data in every tileset; contour-vector starts at zoom 4.
 for tileset in $TILESETS; do
-    TILE_CODE=$(http_status "${BASE}/tiles/${tileset}/0/0/0")
+    TILE_CODE=$(http_status "${BASE}/tiles/${tileset}/4/12/6")
     JSON_CODE=$(http_status "${BASE}/tiles/${tileset}/tiles.json")
     if [ "$TILE_CODE" = "200" ] && [ "$JSON_CODE" = "200" ]; then
         pass "${tileset}: tile and TileJSON served"
     else
-        fail "${tileset}: tile 0/0/0 returned $TILE_CODE, tiles.json returned $JSON_CODE (expected 200)"
+        fail "${tileset}: tile 4/12/6 returned $TILE_CODE, tiles.json returned $JSON_CODE (expected 200)"
     fi
 done
 
@@ -186,11 +187,11 @@ done
 ALIASES=$(python3 -c 'import json; print("\n".join(d["name"] + " " + a for d in json.load(open("download/sources.json")) for a in d.get("aliases", [])))' 2>/dev/null || echo "")
 while read -r tileset alias; do
     [ -n "$alias" ] || continue
-    TILE_CODE=$(http_status "${BASE}/tiles/${alias}/0/0/0")
+    TILE_CODE=$(http_status "${BASE}/tiles/${alias}/4/12/6")
     TILE_URLS=$(curl -s --max-time 30 ${CURL_TLS[@]+"${CURL_TLS[@]}"} "${BASE}/tiles/${alias}/tiles.json" 2>/dev/null \
         | python3 -c 'import json, sys; print(" ".join(json.load(sys.stdin)["tiles"]))' 2>/dev/null || true)
     if [ "$TILE_CODE" != "200" ]; then
-        fail "${alias} (old name of ${tileset}): tile 0/0/0 returned $TILE_CODE (expected 200)"
+        fail "${alias} (old name of ${tileset}): tile 4/12/6 returned $TILE_CODE (expected 200)"
     elif [[ "$TILE_URLS" != *"/tiles/${tileset}/"* ]]; then
         fail "${alias} (old name of ${tileset}): tiles.json does not point to /tiles/${tileset}/ (tiles: ${TILE_URLS:-none})"
     else
@@ -199,7 +200,7 @@ while read -r tileset alias; do
 done <<< "$ALIASES"
 
 # Satellite is the one tileset stacked from two sources: low zoom levels from
-# local disk, high zoom levels straight from the CDN. Tile 0/0/0 only proves
+# local disk, high zoom levels straight from the CDN. Tile 4/12/6 only proves
 # the first half.
 case " $TILESETS " in
     *" satellite-raster "*) expect_200 "satellite-raster: high zoom level (read from the CDN)" "/tiles/satellite-raster/17/70406/42987" ;;
