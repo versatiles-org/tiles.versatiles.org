@@ -1,5 +1,7 @@
 bathymetry-vector.versatiles
 bathymetry-vector.versatiles.md5
+contour-vector.versatiles
+contour-vector.versatiles.md5
 elevation-raster.versatiles
 elevation-raster.versatiles.md5
 hillshade-vector.versatiles

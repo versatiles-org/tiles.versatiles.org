@@ -41,9 +41,9 @@ in_updater() {
 PLACEHOLDERS='mkdir -p /volumes/tiles && for n in $(jq -r ".[].name" /app/sources.json); do touch "/volumes/tiles/$n.versatiles"; done'
 
 # The same under each dataset's first alias, with an .md5 sidecar: tile data
-# left from before a rename.
+# left from before a rename. A dataset without an alias keeps its own name.
 # shellcheck disable=SC2016
-ALIAS_PLACEHOLDERS='mkdir -p /volumes/tiles && for n in $(jq -r ".[].aliases[0] // empty" /app/sources.json); do touch "/volumes/tiles/$n.versatiles" "/volumes/tiles/$n.versatiles.md5"; done'
+ALIAS_PLACEHOLDERS='mkdir -p /volumes/tiles && for n in $(jq -r ".[] | .aliases[0] // .name" /app/sources.json); do touch "/volumes/tiles/$n.versatiles" "/volumes/tiles/$n.versatiles.md5"; done'
 
 FAILED=0
 
