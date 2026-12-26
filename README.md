@@ -55,9 +55,10 @@ All persistent data is stored under `./volumes/` and bind-mounted into Docker co
 ### Permissions
 
 - **download-updater volumes** (`tiles/`, `versatiles_conf/`): Must be owned by UID 1001 (`appuser` inside the container). The setup script runs `chown 1001:1001` on these after creation.
+- **Tile server**: Runs as UID 1001 too and mounts everything read-only. It must be able to read `tiles/`, `versatiles_conf/` and the two tar files in `frontend/`.
 - **nginx writable volumes** (`cache/`, `nginx-log/`): nginx master starts as root and manages file ownership internally. `cache/` is a tmpfs mount recreated on each boot.
 - **certbot volumes** (`certbot-cert/`, `certbot-www/`): Certbot runs as root — default ownership works.
-- **Host-written volumes** (`frontend/`, `nginx-cert/`): Written by host scripts (running as root), mounted read-only in containers.
+- **Host-written volumes** (`frontend/`, `nginx-cert/`): Written by host scripts (running as root), mounted read-only in containers. The files in `frontend/` must be readable by everyone (`chmod a+r`), as the tile server doesn't run as root.
 
 ### Troubleshooting
 

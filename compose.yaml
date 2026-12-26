@@ -26,6 +26,11 @@ services:
     networks: [docker_network]
     expose: [8080]
     command: ["serve", "-c", "/config_dir/versatiles.yaml"]
+    # The image runs as root by default, which a server that only reads files
+    # doesn't need. 1001 is the user of download-updater, which owns the tiles
+    # and versatiles.yaml. The frontend bundles belong to root and must be
+    # readable by everyone. All three are mounted read-only.
+    user: "1001:1001"
     security_opt:
       - no-new-privileges:true
     healthcheck:
