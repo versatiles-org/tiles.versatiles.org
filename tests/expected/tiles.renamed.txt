@@ -4,6 +4,8 @@ contour-vector.versatiles
 contour-vector.versatiles.md5
 elevation-raster.versatiles
 elevation-raster.versatiles.md5
+hillshade-raster.versatiles
+hillshade-raster.versatiles.md5
 hillshade-vector.versatiles
 hillshade-vector.versatiles.md5
 landcover-vector.versatiles

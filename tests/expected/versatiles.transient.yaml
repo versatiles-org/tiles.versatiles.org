@@ -14,6 +14,8 @@ tiles:
     aliases: ["elevation"]
   - name: contour-vector
     src: https://cdn.versatiles.cloud/contour-vector/contour-vector.versatiles
+  - name: hillshade-raster
+    src: https://cdn.versatiles.cloud/hillshade-raster/hillshade-raster.versatiles
   - name: hillshade-vector
     src: https://cdn.versatiles.cloud/hillshade-vector/hillshade-vector.versatiles
     aliases: ["hillshade-vectors"]

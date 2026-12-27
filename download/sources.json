@@ -1,6 +1,7 @@
 [
   { "name": "elevation-raster", "aliases": ["elevation"] },
   { "name": "contour-vector" },
+  { "name": "hillshade-raster" },
   { "name": "hillshade-vector", "aliases": ["hillshade-vectors"] },
   { "name": "bathymetry-vector", "aliases": ["bathymetry-vectors"] },
   { "name": "landcover-vector", "aliases": ["landcover-vectors"] },
