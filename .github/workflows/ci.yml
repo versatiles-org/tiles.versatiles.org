@@ -79,6 +79,14 @@ jobs:
       - name: Cost estimate test
         run: ./tests/cost-estimate.sh
 
+  # bin/log/tile_stats.sh counts the served tiles, reading each log only once.
+  tile-stats:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tile statistics test
+        run: ./tests/tile-stats.sh
+
   # helpers.sh tells whether the tile server is older than its tile data.
   tile-data-age:
     runs-on: ubuntu-latest

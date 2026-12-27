@@ -23,6 +23,7 @@ mkdir -p \
 	volumes/nginx-log \
 	volumes/frontend volumes/cache \
 	volumes/static \
+	volumes/tile-stats \
 	volumes/versatiles_conf \
 	"$TILES_DIR"
 
@@ -39,6 +40,7 @@ echo "Ensuring RAM disk..."
 echo "Ensuring cron jobs..."
 ./bin/cert/setup_renewal.sh
 ./bin/log/setup_rotation.sh
+./bin/log/setup_tile_stats.sh
 ./bin/nginx/setup_auto_update.sh
 ./bin/versatiles/setup_auto_update.sh
 ./bin/host/setup_cron.sh

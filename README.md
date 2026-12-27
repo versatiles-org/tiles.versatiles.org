@@ -46,7 +46,8 @@ All persistent data is stored under `./volumes/` and bind-mounted into Docker co
 | `volumes/certbot-www/`         | ACME challenge files                  | rw/ro | root        | certbot          | nginx             |
 | `volumes/nginx-cert/`          | SSL certs copied for nginx            | ro    | root        | Host scripts     | nginx             |
 | `volumes/nginx-log/`           | Nginx access/error logs               | rw    | root        | nginx (UID 101)  | Host scripts      |
-| `volumes/static/`              | `version.json`, served by nginx as `/version.json` | ro | root   | Host scripts     | nginx             |
+| `volumes/static/`              | `version.json` and `tile-stats.json`, served by nginx under these names | ro | root   | Host scripts     | nginx             |
+| `volumes/tile-stats/`          | Cached counts for `tile-stats.json`   | —     | root        | Host scripts     | Host scripts      |
 
 **Mode** shows container mount modes. `rw/ro` means the writer mounts read-write, readers mount read-only.
 
@@ -200,7 +201,7 @@ To re-apply infrastructure prerequisites without a full update (e.g., after chan
 This is idempotent and safe to run repeatedly. It ensures:
 - All volume directories exist with correct ownership
 - RAM disk is mounted
-- Cron jobs (cert renewal, log rotation, nginx and tile server updates, host check) are configured
+- Cron jobs (cert renewal, log rotation, tile statistics, nginx and tile server updates, host check) are configured
 
 Both `bin/deploy/setup.sh` and `bin/update.sh` call this automatically.
 
@@ -332,7 +333,7 @@ What to do about a finding:
 
 ### Cron job reports
 
-The cron jobs (certificate renewal, log rotation, nginx and tile server updates, host check) run through `bin/cron/run.sh`, which reports each run to the private dashboard on status.versatiles.org: the exit code, the last line of output, and when the next run is due, so a job that stops running shows too. The job's output still goes to its log file, and a report that fails never fails the job. These reports stay private, because some of them concern security.
+The cron jobs (certificate renewal, log rotation, tile statistics, nginx and tile server updates, host check) run through `bin/cron/run.sh`, which reports each run to the private dashboard on status.versatiles.org: the exit code, the last line of output, and when the next run is due, so a job that stops running shows too. The job's output still goes to its log file, and a report that fails never fails the job. These reports stay private, because some of them concern security.
 
 To turn them on, copy `REPORT_TOKEN_TILES` from status.versatiles.org's `.env` into this server's `.env` as `REPORT_TOKEN`. `./bin/verify.sh` warns while it is missing. To check it by hand:
 
@@ -404,6 +405,25 @@ To group domains by company, create `volumes/companies.tsv` (not in git), tab-se
 example.com	Example Inc.	commercial
 ```
 
+### Tile statistics
+
+`https://<domain>/tile-stats.json` says how many tiles were served. The front page of versatiles.org uses it to show the tiles and what they would cost at commercial providers; the prices are kept there, not here.
+
+```json
+{
+  "until": "2026-12-27T00:00:00Z",
+  "months": { "2026-12": { "osm": 25200, "satellite": 50400, "elevation": 7 } },
+  "last30Days": { "osm": 25210, "satellite": 50400, "elevation": 7 },
+  "tilesPerSecond": { "osm": [1.0, …], "satellite": [2.0, …], "elevation": [0.0, …] }
+}
+```
+
+- **Only full days count** (UTC): everything ends at `until`, the last midnight. `last30Days` are the 30 days before it.
+- `tilesPerSecond` is the average of the last 7 full days for each hour of the day (24 numbers, UTC), to estimate the current value.
+- It contains totals only: no websites, and nothing about clients.
+
+`bin/log/tile_stats.sh` writes the file every night at 00:30, after the log rotation. It reads only what is new in the logs: the counts so far and the position in each log are cached in `volumes/tile-stats/counts.tsv`. The first run reads all logs, which takes about 5 minutes; so does a run after the cache was deleted. It runs at the lowest CPU and disk priority. Its output goes to `/var/log/tile-stats.log`.
+
 ## Development
 
 This repository is shell scripts (`bin/`, `download/update-tiles.sh`), a Docker
@@ -434,6 +454,7 @@ Before submitting a PR, run the same checks as CI (`.github/workflows/ci.yml`):
 4. The nginx config loads: `./tests/nginx-config.sh` — renders the template and runs `nginx -t` in the pinned nginx image.
 5. The update pipeline generates the expected configuration: `./tests/pipeline.sh` — builds the updater image and compares the `versatiles.yaml` it writes with the files in `tests/expected/`. After an intended change to `download/sources.json` or the generator, update those files to match the diff the test prints.
 6. The cost estimate counts and calculates correctly: `./tests/cost-estimate.sh` — runs `bin/log/cost_estimate.sh` on a made-up log. After a price change, update the expected values in the test.
-7. Outdated tile servers are recognised: `./tests/tile-data-age.sh` — compares made-up tile files with the start time of a stand-in container.
+7. The tile statistics are right: `./tests/tile-stats.sh` — runs `bin/log/tile_stats.sh` on made-up logs: only new lines are read, the log rotation, changed logs.
+8. Outdated tile servers are recognised: `./tests/tile-data-age.sh` — compares made-up tile files with the start time of a stand-in container.
 
 Tests 4 and 5 need Docker, start no server and download no tile data.

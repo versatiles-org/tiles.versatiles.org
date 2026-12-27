@@ -231,6 +231,14 @@ if curl -s --max-time 30 ${CURL_TLS[@]+"${CURL_TLS[@]}"} "$VERSION_URL" 2>/dev/n
 else
     fail "version.json is invalid or missing ($VERSION_URL)"
 fi
+# Only the front page of versatiles.org uses it, and hides its clock without it.
+STATS_URL="${BASE}/tile-stats.json"
+if curl -s --max-time 30 ${CURL_TLS[@]+"${CURL_TLS[@]}"} "$STATS_URL" 2>/dev/null | python3 -m json.tool >/dev/null 2>&1; then
+    pass "tile-stats.json is valid"
+else
+    warn "tile-stats.json is invalid or missing ($STATS_URL)"
+    echo "     → Run: ./bin/log/tile_stats.sh (the first run takes about 5 minutes)"
+fi
 
 # -----------------------------------------------------------------------------
 echo ""
@@ -377,6 +385,13 @@ if grep -q "bin/log/rotate.sh" < <(crontab -l 2>/dev/null); then
 else
     warn "Log rotation cron job not found"
     echo "     → Run: ./bin/log/setup_rotation.sh"
+fi
+
+if grep -q "bin/log/tile_stats.sh" < <(crontab -l 2>/dev/null); then
+    pass "Tile statistics cron job is configured"
+else
+    warn "Tile statistics cron job not found"
+    echo "     → Run: ./bin/log/setup_tile_stats.sh"
 fi
 
 if grep -q "bin/nginx/update.sh" < <(crontab -l 2>/dev/null); then

@@ -424,6 +424,21 @@ server {
       add_header Link '<https://versatiles.org/terms/>; rel="terms-of-service"' always;
    }
 
+   # How many tiles were served: totals only, written once a day by
+   # bin/log/tile_stats.sh. For the front page of versatiles.org. The headers are
+   # repeated for the same reason as above.
+   location = /tile-stats.json {
+      root /var/www/static;
+      add_header Cache-Control "no-cache" always;
+      add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+      add_header X-Content-Type-Options "nosniff" always;
+      add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+      add_header 'Access-Control-Allow-Origin' '*' always;
+      add_header 'Access-Control-Allow-Methods' 'GET, HEAD, OPTIONS' always;
+      add_header X-Robots-Tag "noindex" always;
+      add_header Link '<https://versatiles.org/terms/>; rel="terms-of-service"' always;
+   }
+
    # The terms of use live on versatiles.org.
    location = /terms {
       return 301 https://versatiles.org/terms/;
