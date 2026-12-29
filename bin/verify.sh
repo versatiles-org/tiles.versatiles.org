@@ -358,7 +358,6 @@ LEGACY_PATHS=(
     "/sprites.json"
     "/styles/colorful/style.json"
     "/assets/styles/eclipse/style.json"
-    "/assets/styles/satellite/nooverlay.json"
 )
 for path in "${LEGACY_PATHS[@]}"; do
     FIRST=$(http_status "${BASE}${path}")
@@ -367,6 +366,22 @@ for path in "${LEGACY_PATHS[@]}"; do
         pass "${path} redirects to an existing file"
     else
         fail "${path}: returned $FIRST, ends in $FINAL after following redirects (expected 301, then 200)"
+    fi
+done
+
+# Files that versatiles-style publishes since v9.3. nooverlay.json was a redirect
+# before, so it has to answer 200 itself.
+STYLE_PATHS=(
+    "/assets/styles/index.json"
+    "/assets/styles/satellite/nooverlay.json"
+    "/assets/styles/terrain/nooverlay.json"
+)
+for path in "${STYLE_PATHS[@]}"; do
+    STATUS=$(http_status "${BASE}${path}")
+    if [ "$STATUS" = "200" ]; then
+        pass "${path} is served without a redirect"
+    else
+        fail "${path}: returned $STATUS (expected 200; versatiles-style older than 9.3?)"
     fi
 done
 

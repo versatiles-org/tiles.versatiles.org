@@ -368,15 +368,13 @@ server {
 		return 301 /assets/$1/$2;
 	}
 
-	# versatiles-style v6 renamed four palettes and inverted the satellite/terrain
-	# overlay naming. v6 still ships the v5 names as aliases, so serving them would
-	# quietly hand clients a different-looking style; a 301 instead names the file
-	# that now holds what they asked for.
+	# versatiles-style v6 renamed four palettes. It still ships the v5 names as
+	# aliases, so serving them would quietly hand clients a different-looking
+	# style; a 301 instead names the file that now holds what they asked for.
 	#
 	# Not redirected, deliberately:
-	#   - satellite/style.json, terrain/style.json — still valid v6 URLs, but their
-	#     contents changed (bare imagery; the OSM overlay moved to overlay.json).
-	#     Redirecting them would break the v6 meaning of a name that still exists.
+	#   - satellite and terrain: since v9.3 all their names exist again as files.
+	#     style.json has the labels, nooverlay.json is only the imagery.
 	#   - empty/style.json — changed (it now paints a background) but has no
 	#     successor name to point at.
 
@@ -396,11 +394,6 @@ server {
 	# match, which is a considerably fuller style than v5's neutrino.
 	location ~ ^/assets/styles/neutrino(-terrain)?/(.*)$ {
 		return 301 /assets/styles/muted$1/$2$is_args$args;
-	}
-
-	# v5 `nooverlay` (imagery only) is what v6 publishes as plain `style.json`.
-	location ~ ^/assets/styles/(satellite|terrain)/nooverlay\.json$ {
-		return 301 /assets/styles/$1/style.json$is_args$args;
 	}
 
    # Which versions are deployed (tile server, frontend, styles). Written by
